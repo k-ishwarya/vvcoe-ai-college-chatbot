@@ -1,0 +1,62 @@
+# ========================
+# Python / Backend
+# ========================
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+*.log
+*.sqlite3
+*.db
+
+# ========================
+# Environment Variables (NEVER commit these)
+# ========================
+.env
+.env.*
+!.env.example
+
+# ========================
+# Vector Store & Data (large binary files)
+# ========================
+vector_store/
+data/raw/
+data/processed/
+
+# ========================
+# Frontend / Node.js
+# ========================
+node_modules/
+dist/
+.cache/
+*.local
+
+# ========================
+# OS Files
+# ========================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ========================
+# IDE / Editors
+# ========================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ========================
+# Misc
+# ========================
+*.bak
+*.tmp
