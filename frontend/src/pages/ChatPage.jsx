@@ -77,7 +77,9 @@ function MessageBubble({ message }) {
         {/* Sources */}
         {isAI && message.sources && message.sources.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {message.sources.map((source, i) => (
+            {message.sources
+              .filter((source) => typeof source?.url === 'string' && /^https?:\/\//i.test(source.url))
+              .map((source, i) => (
               <a
                 key={i}
                 href={source.url}

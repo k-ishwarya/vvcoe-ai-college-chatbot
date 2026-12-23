@@ -1,15 +1,18 @@
 """
-FastAPI Application Entry Point
+FastAPI Application Entry Point - VVCOE Chatbot
 """
 
 import logging
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 from app.core.config import settings
+from app.core.limiter import limiter
 from app.database.session import create_tables
 from app.rag.indexer import get_indexer
 
@@ -25,6 +28,12 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """Application startup and shutdown."""
     logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION}")
+
+    if settings.is_production and (
+        settings.JWT_SECRET == "your-super-secret-jwt-key-change-this-in-production"
+        or len(settings.JWT_SECRET) < 32
+    ):
+        raise RuntimeError("Unsafe JWT_SECRET in production. Set a strong random JWT_SECRET (>= 32 chars).")
 
     # Ensure data directories exist
     os.makedirs(settings.VECTOR_STORE_PATH, exist_ok=True)
@@ -69,37 +78,65 @@ def _seed_admin():
     try:
         admin_exists = db.query(User).filter(User.role == "admin").first()
         if not admin_exists:
+            default_pw = settings.ADMIN_DEFAULT_PASSWORD or "Admin@123"
+            if settings.is_production and not settings.ADMIN_DEFAULT_PASSWORD:
+                logger.warning("ADMIN_DEFAULT_PASSWORD not set; using fallback default admin password. Change it immediately after login!")
             admin = User(
                 name="VVCOE Admin",
-                email="admin@vvcoe.org",
-                password_hash=hash_password("Admin@123"),
+                email=settings.ADMIN_DEFAULT_EMAIL.strip().lower(),
+                password_hash=hash_password(default_pw),
                 role="admin",
                 is_active=True,
             )
             db.add(admin)
             db.commit()
-            logger.info("Default admin created: admin@vvcoe.org / Admin@123")
+            logger.info(f"Default admin created: {admin.email}")
     finally:
         db.close()
 
 
-# Create FastAPI app
+# Create FastAPI app (disable interactive docs in production)
 app = FastAPI(
     title="VVCOE AI College Chatbot API",
     description="AI-powered college information chatbot for V V College of Engineering",
     version=settings.APP_VERSION,
     lifespan=lifespan,
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
+    docs_url=None if settings.is_production else "/api/docs",
+    redoc_url=None if settings.is_production else "/api/redoc",
+    openapi_url=None if settings.is_production else "/api/openapi.json",
 )
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["X-XSS-Protection"] = "0"
+    if settings.is_production:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.exception(f"Unhandled error on {request.method} {request.url.path}")
+    detail = "Internal server error" if settings.is_production else str(exc)
+    return JSONResponse(status_code=500, content={"detail": detail})
+
 
 # CORS Middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 # Include routers

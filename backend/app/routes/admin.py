@@ -118,6 +118,8 @@ def list_users(
         query = query.filter(
             (User.name.ilike(f"%{search}%")) | (User.email.ilike(f"%{search}%"))
         )
+    page = max(1, page)
+    limit = max(1, min(limit, 100))
     total = query.count()
     users = query.offset((page - 1) * limit).limit(limit).all()
 
@@ -329,8 +331,9 @@ async def upload_document(
     # Validate file type
     allowed_types = [".pdf", ".docx", ".txt", ".csv"]
     import os
-    ext = os.path.splitext(file.filename)[1].lower()
-    if ext not in allowed_types:
+    safe_filename = os.path.basename(file.filename or "")
+    ext = os.path.splitext(safe_filename)[1].lower()
+    if not safe_filename or ext not in allowed_types:
         raise HTTPException(status_code=400, detail=f"File type not allowed. Allowed: {allowed_types}")
 
     # Validate file size

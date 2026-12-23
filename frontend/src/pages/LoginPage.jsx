@@ -125,7 +125,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-8 pt-6 border-t border-slate-800 text-center">
+          <div className="mt-6 pt-5 border-t border-slate-800 text-center">
             <p className="text-xs text-slate-400">
               Don't have an account?{' '}
               <Link to="/register" className="text-blue-400 font-semibold hover:text-blue-300 transition-colors ml-1">

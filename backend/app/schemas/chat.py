@@ -1,11 +1,20 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List, Any
 from datetime import datetime
+import re
 
 
 class ChatRequest(BaseModel):
-    question: str
-    conversation_id: Optional[int] = None
+    question: str = Field(..., min_length=1, max_length=2000)
+    conversation_id: Optional[int] = Field(default=None, ge=1)
+
+    @field_validator("question")
+    @classmethod
+    def sanitize_question(cls, v: str) -> str:
+        cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", v).strip()
+        if not cleaned:
+            raise ValueError("Question cannot be empty")
+        return cleaned
 
 
 class SourceInfo(BaseModel):

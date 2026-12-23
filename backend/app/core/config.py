@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "your-super-secret-jwt-key-change-this-in-production"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+    ADMIN_DEFAULT_EMAIL: str = "admin@vvcoe.org"
+    ADMIN_DEFAULT_PASSWORD: Optional[str] = None
 
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-flash-latest"
@@ -34,8 +36,12 @@ class Settings(BaseSettings):
     PROCESSED_DATA_PATH: str = "./data/processed"
 
     @property
+    def is_production(self) -> bool:
+        return self.APP_ENV.strip().lower() == "production"
+
+    @property
     def cors_origins_list(self) -> list[str]:
-        return [o.strip() for o in self.CORS_ORIGINS.split(",")]
+        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
 
     class Config:
         env_file = ".env"
